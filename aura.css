@@ -104,9 +104,9 @@ textarea.entrada { min-height: 80px; resize: vertical; }
 
 /* Fondo de hojas de Aura (fijo detrás de todo) */
 html, body { background: transparent; }
-html { background-color: #ECE6DF; }
+html { background-color: #F1E2DA; }
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: url(fondo.jpg) center / cover no-repeat; }
 @media (max-aspect-ratio: 1/1) { body::before { background-image: url(fondo-movil.jpg); } }
-.tarjeta, .clase, .dia { background: rgba(255, 255, 255, .92); }
+.tarjeta, .clase, .dia { background: rgba(255, 252, 250, .9); box-shadow: 0 10px 30px rgba(148, 82, 93, .08); }
 .entrada { background: rgba(255, 255, 255, .95); }

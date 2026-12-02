@@ -26,6 +26,12 @@
   main { padding: .4rem 1.2rem 1rem; }
   .saludo { font-family: var(--serif); font-size: 1.9rem; margin: .4rem 0 1rem; line-height: 1.1; }
   .saludo small { display: block; font-family: var(--sans); font-size: .85rem; color: var(--suave); margin-top: .35rem; }
+  .aviso.suave { display: flex; gap: .7rem; align-items: center; background: rgba(247, 225, 229, .88); color: #94525D; }
+  .aviso .ic { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .saldo .hoja { position: absolute; right: 10px; bottom: -8px; width: 120px; height: 120px; fill: rgba(255,255,255,.14); stroke: rgba(255,255,255,.28); stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
+  .saldo > div { position: relative; }
+  .ic-circ { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--lavanda); margin: 0 auto .7rem; }
+  .ic-circ svg { width: 26px; height: 26px; fill: none; stroke: var(--morado); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .pol-ini { cursor: pointer; }
   .pol-img { display: block; width: 100%; max-height: 68vh; object-fit: contain; border-radius: 16px; background: #EDEBEA; }
   .pol-mas { margin-top: .8rem; font-size: .88rem; } .pol-mas summary { cursor: pointer; color: var(--morado-osc); font-weight: 700; padding: .3rem 0; }
@@ -34,7 +40,7 @@
   .frase { position: relative; background: #fff; border-radius: 20px; padding: 1.1rem 1.2rem 1rem 3rem; margin: 0 0 1rem; box-shadow: 0 6px 18px rgba(59,47,49,.06); }
   .frase .comilla { position: absolute; left: .9rem; top: .3rem; font-family: var(--serif); font-size: 3rem; line-height: 1; color: var(--morado); }
   .frase p { margin: 0; font-family: var(--serif); font-size: 1.12rem; line-height: 1.35; color: #3B2F31; font-style: italic; }
-  .frase small { display: block; margin-top: .45rem; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); }
+  .frase small { display: block; margin-top: .45rem; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--morado); font-weight: 700; }
   .pasos { display: grid; gap: .85rem; margin: .4rem 0 1.1rem; }
   .paso { display: flex; gap: .7rem; align-items: flex-start; font-size: .9rem; }
   .paso > span { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--lavanda); color: var(--morado-osc); font-weight: 800; display: grid; place-items: center; font-size: .8rem; }
@@ -330,11 +336,11 @@ function vInicio() {
   if (yo.cumple) h += '<div class="aviso cumple"><b>¡Feliz cumpleaños, ' + esc(nombre) + '!</b> Todo el equipo de Aura te saluda.' + (yo.regalo_cumple ? ' 🎁 ' + esc(yo.regalo_cumple) + '.' : '') + '</div>';
   if (pub.frases_activas && pub.frase) h += '<div class="frase"><span class="comilla">“</span><p>' + esc(pub.frase) + '</p><small>Frase del día · Aura</small></div>';
   h += avisoPagos();
-  if (yo.deudas) h += '<div class="aviso deuda">Tienes ' + yo.deudas + (yo.deudas > 1 ? ' clases' : ' clase') + ' sin plan. Renueva tu plan para dejarla al día.</div>';
-  h += '<div class="saldo"><div class="n">' + yo.saldo + '</div><div class="t">' + (yo.saldo === 1 ? 'clase disponible' : 'clases disponibles') + '</div>' +
+  if (yo.deudas) h += '<div class="aviso suave"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span>Tienes ' + yo.deudas + (yo.deudas > 1 ? ' clases' : ' clase') + ' sin plan. Renueva tu plan para dejarla al día.</span></div>';
+  h += '<div class="saldo"><svg class="hoja" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 112C40 80 62 52 104 14"/><path d="M58 62c-14-2-26-12-30-28 16 0 28 10 30 28zM72 46c-2-15 4-28 18-36 4 16-2 29-18 36zM46 80c-14 2-27-4-34-18 16-3 28 3 34 18zM84 34c6-12 18-18 32-16-5 14-17 20-32 16z"/></svg><div class="n">' + yo.saldo + '</div><div class="t">' + (yo.saldo === 1 ? 'clase disponible' : 'clases disponibles') + '</div>' +
     '<div class="v">' + (vig.length ? (vence ? 'Tu plan vence el ' + fLarga(vence) : 'Tu plan no tiene vencimiento') : 'No tienes un plan activo') + '</div></div>';
   h += '<div class="seccion"><h2>Tus próximas clases</h2><button class="link" onclick="tab(\'clases\')">Reservar</button></div><div class="lista">';
-  if (!yo.proximas.length) h += '<div class="tarjeta vacio">No tienes clases reservadas.<br><button class="btn" style="margin-top:.9rem" onclick="tab(\'clases\')">Reservar una clase</button></div>';
+  if (!yo.proximas.length) h += '<div class="tarjeta vacio"><span class="ic-circ"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/></svg></span>No tienes clases reservadas.<br><button class="btn" style="margin-top:.9rem" onclick="tab(\'clases\')">Reservar una clase</button></div>';
   yo.proximas.forEach(function (r) {
     var d = dObj(r.fecha);
     h += '<div class="tarjeta prox"><div class="fecha-caja"><div class="d">' + d.getUTCDate() + '</div><div class="m">' + MESES[d.getUTCMonth()] + '</div></div>' +
