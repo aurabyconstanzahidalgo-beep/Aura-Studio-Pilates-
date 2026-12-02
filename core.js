@@ -573,9 +573,36 @@ var AuraCore = (function () {
       guardarPerfil: function (a, s) {
         var al = soloAlumna(s), cambios = {};
         if (a.mostrar_nombre !== undefined) cambios.mostrar_nombre = a.mostrar_nombre ? 'si' : 'no';
-        if (a.telefono) cambios.telefono = String(a.telefono).replace(/[^0-9+]/g, '');
+        if (a.telefono !== undefined) {
+          var tel = String(a.telefono).replace(/[^0-9+]/g, '');
+          if (tel.replace(/\D/g, '').length < 8) throw err('datos', 'Escribe un teléfono válido.');
+          cambios.telefono = tel;
+        }
+        if (a.nombre !== undefined) {
+          var nom = String(a.nombre).trim().replace(/\s+/g, ' ');
+          if (nom.split(' ').length < 2 || nom.length > 80) throw err('datos', 'Escribe nombre y apellido.');
+          cambios.nombre = nom;
+        }
+        var otras = db.rows('Alumnas').filter(function (x) { return x.id !== al.id && x.estado !== 'unida'; });
+        if (a.correo !== undefined && String(a.correo).trim().toLowerCase() !== String(al.correo).toLowerCase()) {
+          var co = String(a.correo).trim().toLowerCase();
+          if (!/^\S+@\S+\.\S+$/.test(co)) throw err('datos', 'El correo no es válido.');
+          if (otras.some(function (x) { return String(x.correo).toLowerCase() === co; })) throw err('datos', 'Ese correo ya lo usa otra cuenta.');
+          cambios.correo = co;
+        }
+        if (a.rut !== undefined && limpiarRut(a.rut) !== limpiarRut(al.rut)) {
+          var ru = limpiarRut(a.rut);
+          if (ru && !rutValido(ru)) throw err('datos', 'El RUT no es válido.');
+          if (!ru && !(cambios.correo || al.correo)) throw err('datos', 'Necesitas RUT o correo para entrar.');
+          if (ru && otras.some(function (x) { return limpiarRut(x.rut) === ru; })) throw err('datos', 'Ese RUT ya lo usa otra cuenta.');
+          cambios.rut = ru ? formatoRut(ru) : '';
+        }
         if (a.obs_salud !== undefined) cambios.obs_salud = String(a.obs_salud).slice(0, 500);
-        if (a.fecha_nacimiento !== undefined) cambios.fecha_nacimiento = String(a.fecha_nacimiento);
+        if (a.fecha_nacimiento !== undefined) {
+          var fn = String(a.fecha_nacimiento);
+          if (fn && !/^\d{2}-\d{2}$/.test(fn)) throw err('datos', 'Revisa tu cumpleaños.');
+          cambios.fecha_nacimiento = fn;
+        }
         if (a.pin_nuevo) {
           if (hashPin(al.id, String(a.pin_actual || '')) !== al.pin_hash) throw err('pin', 'El PIN actual no es correcto.');
           if (!/^\d{4}$/.test(String(a.pin_nuevo))) throw err('pin', 'El PIN nuevo debe tener 4 números.');

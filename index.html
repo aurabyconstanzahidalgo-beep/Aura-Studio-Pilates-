@@ -636,7 +636,8 @@ function vPerfil() {
   $('#contenido').innerHTML = '<div class="perfil-top"><label class="foto-sub" title="Cambiar foto"><span class="av g" data-foto="' + esc(p.foto) + '">' + iniciales(p.nombre) + '</span><span class="lapiz">✎</span>' +
     '<input type="file" accept="image/*" onchange="subirMiFoto(this)"></label><h1 class="saludo" style="font-size:1.6rem">' + esc(p.nombre) + '<small>' + esc(p.correo) + '</small></h1></div>' +
     '<div class="tarjeta"><div class="dato"><span>RUT</span><b>' + esc(p.rut) + '</b></div><div class="dato"><span>Teléfono</span><b>' + esc(p.telefono) + '</b></div>' +
-    '<div class="dato" style="border:0"><span>Cumpleaños</span><b>' + (p.fecha_nacimiento ? esc(p.fecha_nacimiento.split('-')[0] + ' de ' + MESES_L[+p.fecha_nacimiento.split('-')[1] - 1]) : '—') + '</b></div></div>' +
+    '<div class="dato" style="border:0"><span>Cumpleaños</span><b>' + (p.fecha_nacimiento ? esc(+p.fecha_nacimiento.split('-')[0] + ' de ' + MESES_L[+p.fecha_nacimiento.split('-')[1] - 1]) : '—') + '</b></div>' +
+    '<button class="btn claro bloque peq" style="margin-top:.6rem" onclick="editarDatos()">✎ Editar mis datos</button></div>' +
     '<div class="tarjeta" style="margin-top:.8rem"><div class="interruptor" style="padding-top:0"><div>Mostrar mi nombre<small>Tus compañeras ven tu nombre en la lista de la clase</small></div>' +
     '<label class="sw"><input type="checkbox" id="sw-nombre"' + (p.mostrar_nombre ? ' checked' : '') + '><i></i></label></div>' +
     '<label class="campo" style="margin:.9rem 0 .4rem"><span>Salud (solo lo ve la profesora)</span><textarea class="entrada" id="salud">' + esc(p.obs_salud || '') + '</textarea></label>' +
@@ -685,6 +686,28 @@ function subirMiFoto(input) {
   Aura.achicarFoto(f, 200).then(function (data) { return api('subirFoto', { data: data }); })
     .then(function () { sessionStorage.removeItem('aura_fotos'); toast('Foto actualizada'); return cargarYo(); }).then(vPerfil)
     .catch(function (e) { if (e && e.mensaje) toast(e.mensaje); });
+}
+function editarDatos() {
+  var p = yo.perfil, fn = (p.fecha_nacimiento || '').split('-');
+  var dias = '<option value="">Día</option>'; for (var i = 1; i <= 31; i++) dias += '<option' + (+fn[0] === i ? ' selected' : '') + '>' + i + '</option>';
+  var meses = '<option value="">Mes</option>' + MESES_L.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (+fn[1] === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+  modal('<h3>Mis datos</h3>' +
+    '<label class="campo"><span>Nombre y apellido</span><input class="entrada" id="ed-nom" value="' + esc(p.nombre) + '" autocomplete="name"></label>' +
+    '<label class="campo"><span>RUT</span><input class="entrada" id="ed-rut" value="' + esc(p.rut || '') + '" placeholder="12.345.678-9"></label>' +
+    '<label class="campo"><span>Correo</span><input class="entrada" id="ed-cor" type="email" value="' + esc(p.correo || '') + '" autocomplete="email"></label>' +
+    '<label class="campo"><span>Teléfono</span><input class="entrada" id="ed-tel" type="tel" value="' + esc(p.telefono || '') + '" autocomplete="tel"></label>' +
+    '<label class="campo"><span>Cumpleaños</span><div class="fila2"><select class="entrada" id="ed-dia">' + dias + '</select><select class="entrada" id="ed-mes">' + meses + '</select></div></label>' +
+    '<p class="mini" style="margin:.2rem 0 .8rem">Si cambias tu correo o RUT, desde ahora entras con el nuevo.</p>' +
+    '<div class="acciones"><button class="btn claro" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ed-ok" onclick="guardarDatos()">Guardar</button></div>');
+}
+function guardarDatos() {
+  var d = $('#ed-dia').value, m = $('#ed-mes').value, b = $('#ed-ok');
+  if ((d && !m) || (!d && m)) return toast('Elige día y mes de tu cumpleaños');
+  b.disabled = true;
+  api('guardarPerfil', { nombre: $('#ed-nom').value, rut: $('#ed-rut').value, correo: $('#ed-cor').value, telefono: $('#ed-tel').value,
+    fecha_nacimiento: d ? ('0' + d).slice(-2) + '-' + ('0' + m).slice(-2) : '' }).then(function (r) {
+    yo.perfil = r.perfil; cerrarModal(); toast('Datos guardados'); vPerfil();
+  }, function () { b.disabled = false; });
 }
 function guardarSalud() { api('guardarPerfil', { obs_salud: $('#salud').value }).then(function (r) { yo.perfil = r.perfil; toast('Guardado'); }); }
 function cambiarPin() {
