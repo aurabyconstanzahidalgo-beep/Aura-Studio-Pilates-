@@ -96,6 +96,20 @@
   #prev-ig { width: 100%; border-radius: 12px; box-shadow: var(--sombra); }
 
   .aviso { border-radius: 14px; padding: .65rem .85rem; font-size: .88rem; background: var(--lavanda); }
+  .modal.ancha { max-width: 920px; width: 100%; }
+  .promo-ed { display: grid; grid-template-columns: 1fr 300px; gap: 1.4rem; align-items: start; }
+  @media (max-width: 760px) { .promo-ed { grid-template-columns: 1fr; } .promo-prev { order: -1; max-width: 260px; margin: 0 auto; } }
+  .promo-prev canvas, .promo-prev img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 10px 30px rgba(148,82,93,.18); display: block; background: var(--lavanda); aspect-ratio: 4 / 5; object-fit: cover; }
+  .seg { display: flex; background: var(--lavanda); border-radius: 999px; padding: 4px; margin: .4rem 0 .9rem; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 999px; padding: .55rem .6rem; font: inherit; font-size: .85rem; font-weight: 700; color: var(--morado-osc); cursor: pointer; }
+  .seg button.on { background: #fff; box-shadow: 0 2px 8px rgba(148,82,93,.15); }
+  .con-unidad { display: flex; gap: .4rem; } .con-unidad select { width: 70px; flex: none; }
+  .sube-comp { display: block; border: 2px dashed #D9B8BE; border-radius: 14px; padding: .8rem; text-align: center; color: var(--morado-osc); font-weight: 700; cursor: pointer; background: #fff; }
+  .grilla.promos { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .promo-c { display: flex; gap: .9rem; cursor: pointer; align-items: center; }
+  .promo-img { width: 84px; flex: none; aspect-ratio: 4 / 5; border-radius: 10px; background: var(--lavanda); overflow: hidden; }
+  .promo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .promo-d { min-width: 0; display: grid; gap: .3rem; }
   .correo-f { display: block; font-size: .78rem; color: var(--suave); font-weight: 400; }
   .un-lista { max-height: 46vh; overflow: auto; }
   .un-t { background: var(--fondo); border-radius: 14px; padding: .7rem .9rem; margin-top: .5rem; } .un-t .chip { margin-right: .5rem; }
@@ -146,6 +160,7 @@
 <script src="config.js"></script>
 <script src="core.js"></script>
 <script src="api.js"></script>
+<script src="afiches.js"></script>
 <script src="nav.js"></script>
 </head>
 <body>
@@ -826,9 +841,10 @@ function filasResumen() {
 /* =================== TIENDA Y EVENTOS =================== */
 VISTAS.tienda = function () {
   $('#cuerpo').innerHTML = '<div class="nav-dia"><h1>Tienda y eventos</h1></div><div id="ti"><div class="cargando">Cargando…</div></div>';
-  Promise.all([api('productos'), api('eventos')]).then(function (r) {
-    var prods = r[0], evs = r[1]; window._prods = prods; window._evs = evs;
-    var h = '<div class="barra-acc">' + (rol === 'dueña' ? '<button class="btn peq" onclick="editarProducto()">+ Producto</button>' : '') + '<button class="btn claro peq" onclick="editarEvento()">+ Evento</button></div>';
+  Promise.all([api('productos'), api('eventos'), rol === 'dueña' ? api('promos') : Promise.resolve([])]).then(function (r) {
+    var prods = r[0], evs = r[1]; window._prods = prods; window._evs = evs; window._promos = r[2];
+    var h = '<div class="barra-acc">' + (rol === 'dueña' ? '<button class="btn peq" onclick="editarPromo()">+ Promoción</button><button class="btn claro peq" onclick="editarProducto()">+ Producto</button>' : '') + '<button class="btn claro peq" onclick="editarEvento()">+ Evento</button></div>';
+    if (rol === 'dueña') h += listaPromos(r[2]);
     h += '<h2 class="sec">Productos</h2><div class="grilla">' + (prods.length ? prods.map(function (p) {
       return '<div class="tarjeta"><div class="prod"><label class="foto-sub"><span class="img" data-foto="' + esc(p.foto) + '">' + iniciales(p.nombre) + '</span>' +
         (rol === 'dueña' ? '<input type="file" accept="image/*" onchange="subirFoto(this,{producto_id:\'' + p.id + '\'})">' : '') + '</label>' +
@@ -843,6 +859,110 @@ VISTAS.tienda = function () {
     $('#ti').innerHTML = h; Aura.pintarFotos($('#ti'), token);
   });
 };
+/* ----- Promociones, afiches y códigos de descuento ----- */
+var EST_PROMO = { activa: ['salvia', 'Activa'], programada: ['rosa', 'Programada'], vencida: ['gris', 'Terminó'], pausada: ['gris', 'Pausada'] };
+function listaPromos(l) {
+  var h = '<h2 class="sec">Promociones y afiches</h2>';
+  if (!l.length) return h + '<div class="tarjeta vacio promo-vacia">Crea ofertas para fechas especiales (Día de la Madre, Black Friday, Navidad…). Tus alumnas las ven en el inicio de la app y pueden usar el código al comprar.<br><button class="btn" style="margin-top:.9rem" onclick="editarPromo()">Crear mi primera promoción</button></div>';
+  h += '<div class="grilla promos">' + l.map(function (p) {
+    var e = EST_PROMO[p.estado] || ['gris', p.estado], dsc = AuraAfiches.textoDescuento(p);
+    return '<div class="tarjeta promo-c" onclick="editarPromo(\'' + p.id + '\')"><div class="promo-img" data-promo="' + p.id + '"></div><div class="promo-d">' +
+      '<div><span class="chip ' + e[0] + '">' + e[1] + '</span>' + (p.codigo ? ' <span class="chip pago">' + esc(p.codigo) + (dsc ? ' · ' + dsc : '') + '</span>' : '') + '</div>' +
+      '<b>' + esc(p.titulo) + '</b><div class="mini">' + (p.desde ? fCorta(p.desde) : 'Desde hoy') + ' → ' + (p.hasta ? fCorta(p.hasta) : 'sin fecha de término') +
+      (p.codigo ? ' · usado ' + (p.usos || 0) + (p.usos === 1 ? ' vez' : ' veces') : '') + '</div></div></div>';
+  }).join('') + '</div>';
+  setTimeout(function () { l.forEach(function (p) { miniAfiche(p, document.querySelector('[data-promo="' + p.id + '"]')); }); }, 0);
+  return h;
+}
+function imgPromo(p) {
+  if (p.tipo === 'imagen' && p.tiene_imagen) return Aura.llamar('imagenPromo', { id: p.id }).then(function (r) { return r.data; });
+  return AuraAfiches.imagen(Object.assign({ instagram: pub && pub.instagram }, p));
+}
+function miniAfiche(p, el) { if (!el) return; imgPromo(p).then(function (src) { if (src) el.innerHTML = '<img src="' + src + '" alt="">'; }); }
+
+var PE = null; // promoción en edición
+function editarPromo(id) {
+  var p = (window._promos || []).filter(function (x) { return x.id === id; })[0];
+  var a = +hoy.slice(0, 4);
+  PE = p ? Object.assign({}, p) : { titulo: '', texto: '', tipo: 'generada', plantilla: 'libre', codigo: '', descuento_tipo: '%', descuento_valor: '', aplica: 'todo', desde: hoy, hasta: '', una_vez: true, activo: true };
+  PE.imagenNueva = '';
+  var opPl = AuraAfiches.PLANTILLAS.map(function (t) {
+    var fx = t.fechas(a); if (fx[1] && fx[1] < hoy) fx = t.fechas(a + 1);
+    return '<option value="' + t.id + '"' + (PE.plantilla === t.id ? ' selected' : '') + '>' + esc(t.nombre) + (fx[0] ? ' · ' + fCorta(fx[0]) : '') + '</option>';
+  }).join('');
+  var planes = (pub && pub.planes) || [];
+  var opAp = '<option value="todo">Todo (packs y productos)</option><option value="planes">Solo packs de clases</option><option value="productos">Solo productos</option>' +
+    planes.map(function (x) { return '<option value="' + x.id + '">Solo ' + esc(x.nombre) + '</option>'; }).join('');
+  modal('<div class="promo-ed"><div class="promo-form"><h3>' + (p ? 'Editar promoción' : 'Nueva promoción') + '</h3>' +
+    '<div class="seg" id="pe-tipo"><button data-v="generada" onclick="tipoPromo(\'generada\')">✨ Generar afiche</button><button data-v="imagen" onclick="tipoPromo(\'imagen\')">🖼 Subir mi imagen</button></div>' +
+    '<div id="pe-gen"><label class="campo"><span>Fecha o tipo de promoción</span><select class="entrada" id="pe-pl" onchange="elegirPlantilla(this.value)">' + opPl + '</select></label></div>' +
+    '<div id="pe-sub" class="oculto"><label class="sube-comp" style="margin:.2rem 0 .8rem"><input type="file" accept="image/*" hidden onchange="subirAfiche(this)"><span id="pe-subt">📎 Elegir imagen (Canva, Instagram, etc.)</span></label></div>' +
+    '<label class="campo"><span>Título</span><input class="entrada" id="pe-ti" maxlength="60" value="' + esc(PE.titulo) + '" oninput="cambioPromo()"></label>' +
+    '<label class="campo"><span>Mensaje</span><input class="entrada" id="pe-tx" maxlength="140" value="' + esc(PE.texto) + '" oninput="cambioPromo()"></label>' +
+    '<div class="fila2"><label class="campo"><span>Descuento</span><div class="con-unidad"><input class="entrada" id="pe-dv" inputmode="numeric" placeholder="Ej: 20" value="' + esc(PE.descuento_valor || '') + '" oninput="cambioPromo()">' +
+      '<select class="entrada" id="pe-dt" onchange="cambioPromo()"><option value="%"' + (PE.descuento_tipo !== '$' ? ' selected' : '') + '>%</option><option value="$"' + (PE.descuento_tipo === '$' ? ' selected' : '') + '>$</option></select></div></label>' +
+      '<label class="campo"><span>Código (opcional)</span><input class="entrada" id="pe-co" maxlength="20" placeholder="Ej: MAMA20" value="' + esc(PE.codigo) + '" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,\'\');cambioPromo()"></label></div>' +
+    '<label class="campo"><span>El código sirve para</span><select class="entrada" id="pe-ap">' + opAp + '</select></label>' +
+    '<div class="fila2"><label class="campo"><span>Desde</span><input class="entrada" type="date" id="pe-de" value="' + esc(PE.desde || '') + '"></label><label class="campo"><span>Hasta</span><input class="entrada" type="date" id="pe-ha" value="' + esc(PE.hasta || '') + '" onchange="cambioPromo()"></label></div>' +
+    '<label class="check"><input type="checkbox" id="pe-1"' + (PE.una_vez ? ' checked' : '') + '><span>Cada alumna puede usar el código una sola vez</span></label>' +
+    '<label class="check"><input type="checkbox" id="pe-ac"' + (PE.activo ? ' checked' : '') + '><span>Mostrar la promoción en la app</span></label>' +
+    '</div><div class="promo-prev"><canvas id="pe-cv" width="1080" height="1350"></canvas><img id="pe-img" class="oculto" alt="Afiche">' +
+    '<button class="btn claro peq bloque" style="margin-top:.6rem" onclick="descargarAfiche()">⬇ Descargar para Instagram</button></div></div>' +
+    '<div class="acciones"><button class="btn claro" onclick="cerrarModal()">Cancelar</button><button class="btn" id="pe-ok" onclick="guardarPromo()">Guardar promoción</button></div>');
+  $('#velo .modal').classList.add('ancha');
+  $('#pe-ap').value = PE.aplica || 'todo';
+  if (!p) elegirPlantilla(PE.plantilla, true);
+  tipoPromo(PE.tipo, true);
+  if (p && p.tipo === 'imagen' && p.tiene_imagen) imgPromo(p).then(function (src) { PE.imagenVista = src; mostrarPrevia(); });
+}
+function tipoPromo(t, inicial) {
+  PE.tipo = t; document.querySelectorAll('#pe-tipo button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === t); });
+  $('#pe-gen').classList.toggle('oculto', t !== 'generada'); $('#pe-sub').classList.toggle('oculto', t !== 'imagen');
+  mostrarPrevia();
+}
+function elegirPlantilla(id, inicial) {
+  var t = AuraAfiches.plantilla(id), a = +hoy.slice(0, 4), fx = t.fechas(a);
+  if (fx[1] && fx[1] < hoy) fx = t.fechas(a + 1);
+  PE.plantilla = id;
+  $('#pe-ti').value = t.titulo; $('#pe-tx').value = t.texto;
+  if (fx[0]) { $('#pe-de').value = fx[0] < hoy ? hoy : fx[0]; $('#pe-ha').value = fx[1]; }
+  mostrarPrevia();
+}
+function leerPromo() {
+  return { titulo: val('pe-ti'), texto: val('pe-tx'), plantilla: PE.plantilla, codigo: val('pe-co'), descuento_tipo: val('pe-dt'),
+    descuento_valor: val('pe-dv').replace(/[^\d]/g, ''), hasta: val('pe-ha'), instagram: pub && pub.instagram };
+}
+var tPromo = 0;
+function cambioPromo() { clearTimeout(tPromo); tPromo = setTimeout(mostrarPrevia, 150); }
+function mostrarPrevia() {
+  var cv = $('#pe-cv'), im = $('#pe-img'); if (!cv) return;
+  var subida = PE.tipo === 'imagen';
+  cv.classList.toggle('oculto', subida); im.classList.toggle('oculto', !subida);
+  if (subida) { var src = PE.imagenNueva || PE.imagenVista; if (src) im.src = src; else { im.removeAttribute('src'); im.alt = 'Sube una imagen para ver cómo queda'; } }
+  else AuraAfiches.dibujar(cv, leerPromo());
+}
+function subirAfiche(inp) {
+  var f = inp.files[0]; if (!f) return; $('#pe-subt').textContent = 'Preparando…';
+  Aura.achicarImagen(f, Aura.demo ? 800 : 1350, Aura.demo ? 45000 : 1200000).then(function (d) {
+    PE.imagenNueva = d; $('#pe-subt').textContent = '📎 Cambiar imagen'; mostrarPrevia();
+  }, function (e) { $('#pe-subt').textContent = '📎 Elegir imagen'; toast(e.mensaje); });
+}
+function descargarAfiche() {
+  var a = document.createElement('a'), nombre = 'afiche-' + (val('pe-ti') || 'aura').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.jpg';
+  if (PE.tipo === 'imagen') { var src = PE.imagenNueva || PE.imagenVista; if (!src) return toast('Sube una imagen primero'); a.href = src; }
+  else a.href = $('#pe-cv').toDataURL('image/jpeg', 0.92);
+  a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+}
+function guardarPromo() {
+  if (PE.tipo === 'imagen' && !PE.imagenNueva && !PE.tiene_imagen) return toast('Sube la imagen del afiche');
+  var b = $('#pe-ok'); b.disabled = true;
+  var d = leerPromo();
+  api('guardarPromo', Object.assign(d, { id: PE.id, tipo: PE.tipo, imagen: PE.imagenNueva || undefined, aplica: val('pe-ap'),
+    desde: val('pe-de'), una_vez: $('#pe-1').checked, activo: $('#pe-ac').checked })).then(function () {
+    cerrarModal(); toast('Promoción guardada'); VISTAS.tienda(); refrescarPub();
+  }, function () { b.disabled = false; });
+}
+
 function editarProducto(id) {
   var p = (window._prods || []).filter(function (x) { return x.id === id; })[0] || { nombre: '', descripcion: '', precio: '', stock: null, activo: true };
   modal('<h3>' + (id ? 'Editar producto' : 'Nuevo producto') + '</h3><label class="campo"><span>Nombre</span><input class="entrada" id="p-n" value="' + esc(p.nombre) + '" placeholder="Calcetines antideslizantes"></label>' +

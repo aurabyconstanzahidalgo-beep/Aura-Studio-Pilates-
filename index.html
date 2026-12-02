@@ -32,6 +32,23 @@
   .saldo > div { position: relative; }
   .ic-circ { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: var(--lavanda); margin: 0 auto .7rem; }
   .ic-circ svg { width: 26px; height: 26px; fill: none; stroke: var(--morado); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .promos-ini { margin: 0 0 1rem; display: grid; gap: .7rem; }
+  .promos-ini.varias { grid-auto-flow: column; grid-auto-columns: 88%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: .3rem; }
+  .promo-ini { display: flex; gap: .9rem; align-items: center; text-align: left; border: 0; width: 100%; background: linear-gradient(135deg, rgba(255,250,247,.95), rgba(248,230,230,.95)); border-radius: 20px; padding: .7rem; cursor: pointer; font: inherit; color: inherit; box-shadow: 0 10px 30px rgba(148,82,93,.1); scroll-snap-align: start; }
+  .pi-img { width: 84px; flex: none; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: var(--lavanda); }
+  .pi-img img, .pm-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pi-t { display: grid; gap: .25rem; min-width: 0; }
+  .pi-t small { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--morado); font-weight: 700; }
+  .pi-t b { font-family: var(--serif); font-size: 1.15rem; line-height: 1.2; color: #3B2F31; }
+  .pi-cod { justify-self: start; font-size: .78rem; font-weight: 800; color: var(--morado-osc); background: #fff; border: 1.5px dashed var(--morado); border-radius: 999px; padding: .15rem .6rem; }
+  .pi-ver { font-size: .82rem; font-weight: 700; color: var(--morado-osc); }
+  .pm-img { border-radius: 16px; overflow: hidden; background: var(--lavanda); aspect-ratio: 4 / 5; max-height: 58vh; margin: 0 auto; }
+  .pm-cod { display: flex; justify-content: space-between; align-items: center; gap: .8rem; border: 2px dashed var(--morado); border-radius: 16px; padding: .7rem 1rem; margin: .9rem 0 .5rem; background: #fff; }
+  .pm-cod small { display: block; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--suave); font-weight: 700; }
+  .pm-cod b { font-size: 1.35rem; letter-spacing: .06em; color: #3B2F31; }
+  .codigo-caja { margin: .2rem 0 .9rem; } .fila-cod { display: flex; gap: .5rem; } .fila-cod .entrada { flex: 1; }
+  .ok-cod { color: #4F6A4A; font-weight: 700; margin-top: .35rem; } .mal-cod { color: var(--alerta); margin-top: .35rem; }
+  .tachado { color: var(--suave); font-weight: 500; }
   .pol-ini { cursor: pointer; }
   .pol-img { display: block; width: 100%; max-height: 68vh; object-fit: contain; border-radius: 16px; background: #EDEBEA; }
   .pol-mas { margin-top: .8rem; font-size: .88rem; } .pol-mas summary { cursor: pointer; color: var(--morado-osc); font-weight: 700; padding: .3rem 0; }
@@ -173,6 +190,7 @@
 <script src="config.js"></script>
 <script src="core.js"></script>
 <script src="api.js"></script>
+<script src="afiches.js"></script>
 <script src="nav.js"></script>
 </head>
 <body>
@@ -335,6 +353,7 @@ function vInicio() {
   var h = '<h1 class="saludo">Hola, ' + esc(nombre) + '<small>' + mayus(fLarga(pub.hoy)) + '</small></h1>';
   if (yo.cumple) h += '<div class="aviso cumple"><b>¡Feliz cumpleaños, ' + esc(nombre) + '!</b> Todo el equipo de Aura te saluda.' + (yo.regalo_cumple ? ' 🎁 ' + esc(yo.regalo_cumple) + '.' : '') + '</div>';
   if (pub.frases_activas && pub.frase) h += '<div class="frase"><span class="comilla">“</span><p>' + esc(pub.frase) + '</p><small>Frase del día · Aura</small></div>';
+  h += tarjetasPromo();
   h += avisoPagos();
   if (yo.deudas) h += '<div class="aviso suave"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span>Tienes ' + yo.deudas + (yo.deudas > 1 ? ' clases' : ' clase') + ' sin plan. Renueva tu plan para dejarla al día.</span></div>';
   h += '<div class="saldo"><svg class="hoja" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 112C40 80 62 52 104 14"/><path d="M58 62c-14-2-26-12-30-28 16 0 28 10 30 28zM72 46c-2-15 4-28 18-36 4 16-2 29-18 36zM46 80c-14 2-27-4-34-18 16-3 28 3 34 18zM84 34c6-12 18-18 32-16-5 14-17 20-32 16z"/></svg><div class="n">' + yo.saldo + '</div><div class="t">' + (yo.saldo === 1 ? 'clase disponible' : 'clases disponibles') + '</div>' +
@@ -563,8 +582,12 @@ function loQuiero(id, esProd) {
   var p = (esProd ? pub.productos : pub.planes).filter(function (x) { return x.id === id; })[0];
   var det = esProd ? esc(p.descripcion || '') + ' · <b>' + plata(p.precio) + '</b>'
                    : p.clases + (p.clases === 1 ? ' clase' : ' clases') + ' · ' + (p.dias ? p.dias + ' días' : 'sin vencimiento') + ' · <b>' + plata(p.precio) + '</b>';
+  codigoUsado = null;
+  var hayCodigos = (pub.promos || []).some(function (x) { return x.codigo; });
   modal('<h3>' + esc(p.nombre) + '</h3><p class="sub">' + det + '</p>' +
-    '<div class="pasos"><div class="paso"><span>1</span><div><b>Transfiere ' + plata(p.precio) + '</b>' +
+    (hayCodigos || codigoGuardado ? '<div class="codigo-caja"><div class="fila-cod"><input class="entrada" id="cp-cod" placeholder="¿Tienes un código de descuento?" value="' + esc(codigoGuardado || '') + '" oninput="this.value=this.value.toUpperCase().replace(/\\s/g,\'\')">' +
+      '<button class="btn claro peq" onclick="aplicarCod(\'' + p.id + '\',' + (esProd ? 'true' : 'false') + ')">Aplicar</button></div><div id="cp-codr" class="mini"></div></div>' : '') +
+    '<div class="pasos"><div class="paso"><span>1</span><div><b>Transfiere <span id="cp-monto">' + plata(p.precio) + '</span></b>' +
       (pub.transferencia ? '<div class="datos-tr">' + esc(pub.transferencia) + '</div><button class="btn claro peq" onclick="copiarDatos(this)">Copiar datos</button>' : '<div class="mini">Pídele los datos a Constanza por WhatsApp.</div>') + '</div></div>' +
     '<div class="paso"><span>2</span><div><b>Sube el pantallazo del comprobante</b>' +
       '<label class="sube-comp" id="cp-zona"><input type="file" accept="image/*" id="cp-arch" onchange="verComp(this)" hidden><span id="cp-txt">📎 Elegir imagen</span><img id="cp-prev" alt="" hidden></label>' +
@@ -572,6 +595,18 @@ function loQuiero(id, esProd) {
     '<div class="paso"><span>3</span><div><b>Constanza lo confirma</b><div class="mini">' + (esProd ? 'Te avisamos por correo y te lo entrega en clase.' : 'Te llega un correo y tus clases aparecen aquí. Ahí eliges tus días y horas del mes.') + '</div></div></div></div>' +
     '<button class="btn bloque" id="cp-env" disabled onclick="enviarComp(\'' + p.id + '\',' + (esProd ? 'true' : 'false') + ')">Enviar comprobante</button>' +
     '<a class="btn ws bloque" style="margin-top:.55rem" target="_blank" href="' + ws('Hola Constanza, quiero ' + (esProd ? '' : 'el plan ') + p.nombre + ' (' + plata(p.precio) + '). Soy ' + yo.perfil.nombre + '.') + '">Prefiero escribir por WhatsApp</a>');
+  if (codigoGuardado) aplicarCod(p.id, esProd);
+}
+var codigoUsado = null, codigoGuardado = '';
+function aplicarCod(id, esProd) {
+  var c = $('#cp-cod').value.trim(), r = $('#cp-codr');
+  if (!c) { codigoUsado = null; r.textContent = ''; return; }
+  var args = { codigo: c }; args[esProd ? 'producto_id' : 'plan_id'] = id;
+  api('validarCodigo', args).then(function (v) {
+    codigoUsado = v.codigo; codigoGuardado = v.codigo;
+    $('#cp-monto').innerHTML = '<s class="tachado">' + plata(v.precio_original) + '</s> ' + plata(v.precio_final);
+    r.className = 'mini ok-cod'; r.textContent = '✓ Código ' + v.codigo + ' aplicado: ahorras ' + plata(v.descuento);
+  }, function (e) { codigoUsado = null; r.className = 'mini mal-cod'; r.textContent = e.mensaje || 'Código no válido'; });
 }
 function copiarDatos(b) {
   var t = pub.transferencia;
@@ -589,15 +624,45 @@ function verComp(inp) {
 function enviarComp(id, esProd) {
   if (!compData) return toast('Sube el pantallazo primero.');
   var b = $('#cp-env'); b.disabled = true; b.textContent = 'Enviando…';
-  var args = { data: compData, nota: $('#cp-nota').value }; args[esProd ? 'producto_id' : 'plan_id'] = id;
+  var args = { data: compData, nota: $('#cp-nota').value, codigo: codigoUsado || undefined }; args[esProd ? 'producto_id' : 'plan_id'] = id;
   api('enviarComprobante', args).then(function () {
-    compData = '';
+    compData = ''; if (codigoUsado) codigoGuardado = '';
     modal('<div style="text-align:center;font-size:2.4rem">✓</div><h3 style="text-align:center">¡Comprobante enviado!</h3>' +
       '<p class="sub" style="text-align:center">Constanza lo revisa y te llega un correo cuando esté confirmado.' + (esProd ? '' : ' Ahí ya puedes elegir tus clases.') + '</p>' +
       '<button class="btn bloque" onclick="cerrarModal()">Listo</button>');
     cargarYo();
   }, function (e) { b.disabled = false; b.textContent = 'Enviar comprobante'; toast(e.mensaje); });
 }
+/* ----- Promociones vigentes ----- */
+function tarjetasPromo() {
+  var l = pub.promos || []; if (!l.length) return '';
+  setTimeout(function () { l.forEach(function (p) { var el = document.querySelector('[data-promo="' + p.id + '"]'); if (el) imgPromo(p).then(function (src) { if (src) el.innerHTML = '<img src="' + src + '" alt="' + esc(p.titulo) + '">'; }); }); }, 0);
+  return '<div class="promos-ini' + (l.length > 1 ? ' varias' : '') + '">' + l.map(function (p) {
+    return '<button class="promo-ini" onclick="verPromo(\'' + p.id + '\')"><span class="pi-img" data-promo="' + p.id + '"></span>' +
+      '<span class="pi-t"><small>Promoción' + (p.hasta ? ' · hasta el ' + fLarga(p.hasta) : '') + '</small><b>' + esc(p.titulo) + '</b>' +
+      (p.codigo ? '<span class="pi-cod">' + esc(p.codigo) + (AuraAfiches.textoDescuento(p) ? ' · ' + AuraAfiches.textoDescuento(p) + ' dcto.' : '') + '</span>' : '<span class="pi-ver">Ver oferta ›</span>') + '</span></button>';
+  }).join('') + '</div>';
+}
+var imgsPromo = {};
+function imgPromo(p) {
+  if (imgsPromo[p.id]) return imgsPromo[p.id];
+  imgsPromo[p.id] = p.tipo === 'imagen' && p.tiene_imagen ? Aura.llamar('imagenPromo', { id: p.id }).then(function (r) { return r.data; })
+    : AuraAfiches.imagen(Object.assign({ instagram: pub.instagram }, p));
+  return imgsPromo[p.id];
+}
+function verPromo(id) {
+  var p = (pub.promos || []).filter(function (x) { return x.id === id; })[0]; if (!p) return;
+  modal('<div class="promo-modal"><div class="pm-img" data-promo-m="' + p.id + '"><div class="cargando">Cargando…</div></div>' +
+    (p.texto ? '<p class="sub" style="margin:.8rem 0 0">' + esc(p.texto) + '</p>' : '') +
+    (p.codigo ? '<div class="pm-cod"><div><small>Tu código</small><b>' + esc(p.codigo) + '</b></div><button class="btn claro peq" onclick="copiarCodigo(\'' + esc(p.codigo) + '\',this)">Copiar</button></div>' : '') +
+    (p.hasta ? '<p class="mini" style="text-align:center">Válido hasta el ' + fLarga(p.hasta) + (p.una_vez && p.codigo ? ' · una vez por alumna' : '') + '</p>' : '') +
+    '<button class="btn bloque" onclick="usarPromo(\'' + esc(p.codigo || '') + '\')">' + (p.codigo ? 'Comprar con este código' : 'Ir a la tienda') + '</button>' +
+    '<button class="btn claro bloque" style="margin-top:.5rem" onclick="cerrarModal()">Cerrar</button></div>');
+  imgPromo(p).then(function (src) { var el = document.querySelector('[data-promo-m="' + p.id + '"]'); if (el) el.innerHTML = src ? '<img src="' + src + '" alt="' + esc(p.titulo) + '">' : ''; });
+}
+function copiarCodigo(c, b) { (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function () { b.textContent = 'Copiado ✓'; }, function () { toast('Tu código: ' + c); }); }
+function usarPromo(c) { codigoGuardado = c; cerrarModal(); tab('tienda'); if (c) setTimeout(function () { toast('Elige tu pack: el código ' + c + ' se aplica solo'); }, 300); }
+
 function avisoPagos() {
   var c = (yo.comprobantes || [])[0]; if (!c) return '';
   var dias = c.revisado ? (Date.parse(pub.hoy) - Date.parse(String(c.revisado).slice(0, 10))) / 864e5 : 0;

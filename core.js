@@ -23,6 +23,8 @@ var AuraCore = (function () {
     Productos:    ['id', 'nombre', 'descripcion', 'precio', 'stock', 'foto', 'activo'],
     Eventos:      ['id', 'fecha', 'hora', 'titulo', 'descripcion', 'lugar', 'precio', 'cupos', 'activo'],
     Fotos:        ['id', 'dueno', 'data'],
+    Promos:       ['id', 'titulo', 'texto', 'tipo', 'plantilla', 'archivo', 'donde', 'codigo', 'descuento_tipo', 'descuento_valor',
+                   'aplica', 'desde', 'hasta', 'una_vez', 'activo', 'creada'],
     Comprobantes: ['id', 'fecha', 'alumna_id', 'plan_id', 'producto_id', 'monto', 'archivo', 'donde', 'estado',
                    'nota', 'revisado_por', 'revisado', 'motivo'],
     Horario:      ['id', 'dia_semana', 'inicio', 'fin', 'tipo', 'profesora_id', 'cupos', 'activo'],
@@ -419,6 +421,40 @@ var AuraCore = (function () {
     function sumaMes(mes, n) { var p = mes.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1 + n, 1)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1); }
 
     function plata(n) { return '$' + String(Math.round(num(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    /* ----- Promociones ----- */
+    function vistaPromo(p, conUsos) {
+      var v = { id: p.id, titulo: p.titulo, texto: p.texto, tipo: p.tipo, plantilla: p.plantilla, tiene_imagen: !!p.archivo,
+        codigo: p.codigo, descuento_tipo: p.descuento_tipo, descuento_valor: num(p.descuento_valor), aplica: p.aplica,
+        desde: p.desde, hasta: p.hasta, una_vez: p.una_vez === 'si', activo: p.activo !== 'no' };
+      var h = hoy(); v.estado = !v.activo ? 'pausada' : (p.desde && h < p.desde) ? 'programada' : (p.hasta && h > p.hasta) ? 'vencida' : 'activa';
+      if (conUsos && p.codigo) v.usos = db.rows('Comprobantes').filter(function (c) { return c.estado === 'aprobado' && codigoDe(c) === p.codigo; }).length;
+      return v;
+    }
+    function promosActivas() {
+      return db.rows('Promos').map(function (p) { return vistaPromo(p); }).filter(function (v) { return v.estado === 'activa'; })
+        .sort(function (a, b) { return (a.hasta || '9') < (b.hasta || '9') ? -1 : 1; });
+    }
+    function codigoDe(c) { return ((String(c.nota || '').match(/Código ([A-Z0-9-]+)/) || [])[1]) || ''; }
+    function aplicaA(p, plan, prod) {
+      var ap = String(p.aplica || 'todo');
+      if (ap === 'todo') return true;
+      if (ap === 'planes') return !!plan;
+      if (ap === 'productos') return !!prod;
+      return ap.split(',').indexOf(plan ? plan.id : prod ? prod.id : '') >= 0;
+    }
+    /* Calcula el precio con un código; lanza error si no sirve */
+    function aplicarCodigo(codigo, al, plan, prod, base) {
+      var cod = String(codigo || '').trim().toUpperCase();
+      var p = db.rows('Promos').filter(function (x) { return String(x.codigo).toUpperCase() === cod && cod; })[0];
+      if (!p) throw err('codigo', 'Ese código no existe.');
+      var v = vistaPromo(p);
+      if (v.estado !== 'activa') throw err('codigo', v.estado === 'programada' ? 'Ese código todavía no está disponible.' : 'Ese código ya no está vigente.');
+      if (!aplicaA(p, plan, prod)) throw err('codigo', 'Ese código no sirve para esta compra.');
+      if (v.una_vez && db.rows('Comprobantes').some(function (c) { return c.alumna_id === al.id && c.estado !== 'rechazado' && codigoDe(c) === cod; }))
+        throw err('codigo', 'Ya usaste este código.');
+      var desc = v.descuento_tipo === '%' ? Math.round(base * Math.min(100, v.descuento_valor) / 100) : Math.min(base, v.descuento_valor);
+      return { codigo: cod, titulo: p.titulo, descuento: desc, precio_original: base, precio_final: base - desc };
+    }
     function listaFrases() { return String(cfg('frases') || '').split('\n').map(function (f) { return f.trim(); }).filter(Boolean); }
     /* Una frase distinta cada día, igual para todas las alumnas */
     function fraseDelDia(fecha) {
@@ -459,7 +495,7 @@ var AuraCore = (function () {
           soporte: cfg('soporte'), instagram: cfg('instagram'), politicas: cfg('politicas'),
           horas_cierre: num(cfg('horas_cierre_reserva')), texto_cierre: textoCierre(), horas_cancelacion: num(cfg('horas_cancelacion')),
           dias_adelanto: num(cfg('dias_adelanto')), planes: catalogo(), productos: productos(false), eventos: eventos(false),
-          hoy: hoy(), ahora: horaDe(ahora()), frases_activas: cfg('frases_activas') !== 'no', frases: listaFrases(), frase: fraseDelDia() };
+          hoy: hoy(), ahora: horaDe(ahora()), frases_activas: cfg('frases_activas') !== 'no', frases: listaFrases(), frase: fraseDelDia(), promos: promosActivas() };
       },
 
       registro: function (a) {
@@ -836,6 +872,54 @@ var AuraCore = (function () {
         return out;
       },
 
+      /* ----- Promociones y códigos de descuento ----- */
+      promos: function (a, s) {
+        soloPanel(s);
+        return db.rows('Promos').map(function (p) { return vistaPromo(p, true); }).sort(function (x, y) { return x.desde < y.desde ? 1 : -1; });
+      },
+      imagenPromo: function (a) {
+        var p = porId('Promos', a.id);
+        if (!p || !p.archivo) return { data: '' };
+        if (p.donde === 'drive') return { data: env.drive && env.drive.leerImagen ? env.drive.leerImagen(p.archivo) : '' };
+        var f = porId('Fotos', p.archivo); return { data: f ? f.data : '' };
+      },
+      guardarPromo: function (a, s) {
+        var u = soloPanel(s, 'dueña'), id = a.id, previo = id ? porId('Promos', id) : null;
+        if (id && !previo) throw err('datos', 'No encontramos esa promoción.');
+        var titulo = String(a.titulo || '').trim().slice(0, 60);
+        if (!titulo) throw err('datos', 'Ponle un título a la promoción.');
+        var fecha = /^\d{4}-\d{2}-\d{2}$/;
+        if ((a.desde && !fecha.test(a.desde)) || (a.hasta && !fecha.test(a.hasta)) || (a.desde && a.hasta && a.hasta < a.desde))
+          throw err('datos', 'Revisa las fechas de la promoción.');
+        var cod = String(a.codigo || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (cod && !/^[A-Z0-9-]{3,20}$/.test(cod)) throw err('datos', 'El código debe tener entre 3 y 20 letras o números, sin espacios.');
+        if (cod && db.rows('Promos').some(function (x) { return x.id !== id && String(x.codigo).toUpperCase() === cod; })) throw err('datos', 'Ya existe otra promoción con ese código.');
+        var dt = a.descuento_tipo === '$' ? '$' : '%', dv = num(a.descuento_valor);
+        if (cod && !(dv > 0)) throw err('datos', 'Indica cuánto descuenta el código.');
+        if (dt === '%' && dv > 100) throw err('datos', 'El descuento no puede pasar de 100%.');
+        var fila = { titulo: titulo, texto: String(a.texto || '').slice(0, 300), tipo: a.tipo === 'imagen' ? 'imagen' : 'generada',
+          plantilla: String(a.plantilla || 'libre').slice(0, 30), codigo: cod, descuento_tipo: dt, descuento_valor: String(dv),
+          aplica: String(a.aplica || 'todo').slice(0, 200), desde: a.desde || hoy(), hasta: a.hasta || '', una_vez: a.una_vez ? 'si' : 'no',
+          activo: a.activo === false ? 'no' : 'si' };
+        if (a.imagen) {
+          var data = String(a.imagen), enDrive = !!(env.drive && env.drive.guardarImagen);
+          if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(data)) throw err('foto', 'La imagen no es válida.');
+          if (data.length > (enDrive ? 1500000 : 48000)) throw err('foto', 'La imagen es muy pesada.');
+          fila.archivo = enDrive ? env.drive.guardarImagen(data, 'Afiche ' + titulo) : guardarFoto('promo', data, previo && previo.donde === 'foto' ? previo.archivo : '');
+          fila.donde = enDrive ? 'drive' : 'foto';
+        }
+        if (previo) db.update('Promos', id, fila);
+        else { id = nuevoId('PR'); fila.id = id; fila.creada = sellos(ahora()); if (!fila.archivo) { fila.archivo = ''; fila.donde = ''; } db.insert('Promos', fila); }
+        log(u.id, 'promo', id + ' ' + titulo);
+        return { ok: true, id: id };
+      },
+      validarCodigo: function (a, s) {
+        var al = soloAlumna(s);
+        var plan = a.plan_id ? porId('Planes', a.plan_id) : null, prod = a.producto_id ? porId('Productos', a.producto_id) : null;
+        if (!plan && !prod) throw err('datos', 'Elige qué estás comprando.');
+        return aplicarCodigo(a.codigo, al, plan, prod, plan ? num(plan.precio) : num(prod.precio) * Math.max(1, num(a.cantidad) || 1));
+      },
+
       /* ----- Pagos con comprobante (la alumna sube el pantallazo, la profe lo aprueba) ----- */
       enviarComprobante: function (a, s) {
         var al = soloAlumna(s);
@@ -849,19 +933,20 @@ var AuraCore = (function () {
         var pend = db.rows('Comprobantes').filter(function (c) { return c.alumna_id === al.id && c.estado === 'pendiente'; });
         if (pend.length >= 3) throw err('datos', 'Ya tienes comprobantes en revisión. Espera que Aura los confirme.');
         var id = nuevoId('CP'), cant = Math.max(1, num(a.cantidad) || 1);
-        var monto = p ? num(p.precio) : num(pr.precio) * cant;
+        var monto = p ? num(p.precio) : num(pr.precio) * cant, conCodigo = null;
+        if (a.codigo) { conCodigo = aplicarCodigo(a.codigo, al, p, pr, monto); monto = conCodigo.precio_final; }
         var archivo = enDrive ? env.drive.guardarImagen(data, 'Comprobante ' + al.nombre + ' ' + sellos(ahora()).replace(':', '.'))
                               : guardarFoto('comprobante', data);
         db.insert('Comprobantes', { id: id, fecha: sellos(ahora()), alumna_id: al.id, plan_id: p ? p.id : '', producto_id: pr ? pr.id : '',
           monto: String(monto), archivo: archivo, donde: enDrive ? 'drive' : 'foto', estado: 'pendiente',
-          nota: (pr && cant > 1 ? 'Cantidad: ' + cant + '. ' : '') + String(a.nota || '').slice(0, 300), revisado_por: '', revisado: '', motivo: '' });
+          nota: (pr && cant > 1 ? 'Cantidad: ' + cant + '. ' : '') + (conCodigo ? 'Código ' + conCodigo.codigo + ' (−' + plata(conCodigo.descuento) + '). ' : '') + String(a.nota || '').slice(0, 300), revisado_por: '', revisado: '', motivo: '' });
         log(al.id, 'comprobante', id + ' ' + (p ? p.nombre : pr.nombre));
         if (env.avisar) {
           var que = p ? p.nombre : pr.nombre;
           db.rows('Usuarios').filter(function (u) { return u.rol === 'dueña' && u.activo !== 'no' && u.correo; }).forEach(function (u) {
             env.avisar(u.correo, 'Pago por revisar: ' + al.nombre + ' · ' + que,
               al.nombre + ' envió un comprobante de transferencia.\n\n' +
-              'Compra: ' + que + (pr && cant > 1 ? ' x' + cant : '') + '\nMonto: ' + plata(monto) + '\n' +
+              'Compra: ' + que + (pr && cant > 1 ? ' x' + cant : '') + '\nMonto: ' + plata(monto) + (conCodigo ? ' (con código ' + conCodigo.codigo + ', descuento ' + plata(conCodigo.descuento) + ')' : '') + '\n' +
               (a.nota ? 'Mensaje: ' + String(a.nota).slice(0, 300) + '\n' : '') +
               '\nEl pantallazo va adjunto. Revisa tu banco y apruébalo en el panel (Clases › Pagos por revisar).\n\nAura Studio Pilates',
               { data: data, nombre: 'comprobante-' + id + '.jpg' });
@@ -1285,7 +1370,7 @@ var AuraCore = (function () {
       cfgCache = null;
       var f = acciones[accion];
       if (!f) throw err('accion', 'Acción desconocida: ' + accion);
-      var s = (accion === 'publico' || accion === 'registro' || accion === 'entrar' || accion === 'entrarPanel') ? null : sesion(token);
+      var s = (accion === 'publico' || accion === 'registro' || accion === 'entrar' || accion === 'entrarPanel' || accion === 'imagenPromo') ? null : sesion(token);
       return f(args || {}, s);
     }
 

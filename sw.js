@@ -1,7 +1,7 @@
 /* Aura · service worker: la app abre rápido y se actualiza sola.
    Si cambias archivos, sube el número de VERSION. */
-var VERSION = 'aura-v33';
-var ARCHIVOS = ['./', 'index.html', 'aura.css', 'core.js', 'api.js', 'nav.js', 'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'logo.jpg', 'politicas.jpg', 'fondo.jpg', 'fondo-movil.jpg'];
+var VERSION = 'aura-v34';
+var ARCHIVOS = ['./', 'index.html', 'aura.css', 'core.js', 'api.js', 'nav.js', 'afiches.js', 'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'logo.jpg', 'politicas.jpg', 'fondo.jpg', 'fondo-movil.jpg'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
 });
