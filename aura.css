@@ -110,3 +110,15 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
 @media (max-aspect-ratio: 1/1) { body::before { background-image: url(fondo-movil.jpg); } }
 .tarjeta, .clase, .dia { background: rgba(255, 252, 250, .9); box-shadow: 0 10px 30px rgba(148, 82, 93, .08); }
 .entrada { background: rgba(255, 255, 255, .95); }
+
+/* Logo de cabecera: loto + AURA en tonos oro rosa */
+.logo-n { display: flex; align-items: center; gap: .55rem; }
+.logo-n .loto { width: 40px; height: 27px; flex: none; filter: drop-shadow(0 1px 1px rgba(255,255,255,.6)); }
+.logo-n .txt { display: flex; flex-direction: column; align-items: center; }
+.logo-n .aura { background: linear-gradient(100deg, #5E3F37 0%, #8E5F4C 38%, #C08C70 55%, #8E5F4C 72%, #5E3F37 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 600; letter-spacing: .3em !important; padding-left: .3em !important; }
+.logo-n .studio { display: flex; align-items: center; gap: .4em; color: #A57A66 !important; font-weight: 700; margin-top: .3rem; }
+.logo-n .studio i { display: block; width: 1.1em; height: 1px; background: linear-gradient(90deg, transparent, #C99A7E); }
+.logo-n .studio i:last-child { background: linear-gradient(90deg, #C99A7E, transparent); }
+.cabeza .logo-n .aura { font-size: 1.6rem; }
+.cabeza .logo-n .loto { width: 44px; height: 30px; }
