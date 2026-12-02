@@ -167,7 +167,7 @@
 <div id="demo" class="banda-demo oculto">Panel de demostración · usuario <b>aura</b> · clave <b>1234</b><button onclick="Aura.reiniciarDemo();salir()">Reiniciar</button></div>
 
 <section id="v-entrar" class="entrar oculto">
-  <img src="logo.jpg?v=35" alt="Aura Studio Pilates" style="display:block;width:220px;max-width:70%;aspect-ratio:1;object-fit:cover;border-radius:22px;margin:0 auto .8rem;box-shadow:var(--sombra)">
+  <img src="logo.jpg?v=36" alt="Aura Studio Pilates" style="display:block;width:220px;max-width:70%;aspect-ratio:1;object-fit:cover;border-radius:22px;margin:0 auto .8rem;box-shadow:var(--sombra)">
   <div class="marca" style="margin-bottom:1.6rem"><div class="by">Panel del estudio</div></div>
   <form id="f-entrar">
     <label class="campo"><span>Usuario o correo</span><input class="entrada" name="correo" type="text" autocapitalize="none" autocorrect="off" required autocomplete="username"></label>
@@ -187,6 +187,7 @@
       <button data-t="ajustes" onclick="tab('ajustes')" class="solo-duena">Ajustes</button>
       <button onclick="verNotif()" id="campana" title="Notificaciones" style="position:relative">🔔<span id="notif-n" class="notif-n oculto"></span></button>
       <button onclick="miClave()">Mi clave</button>
+      <button onclick="location.href='index.html?alumna'" title="Ver la app como la ven las alumnas">App alumnas</button>
       <button onclick="salir()" title="Salir">Salir</button>
     </div>
   </div></header>
@@ -231,7 +232,8 @@ function csv(filas) {
 }
 
 function ir(v) { $('#v-entrar').classList.toggle('oculto', v !== 'entrar'); $('#v-app').classList.toggle('oculto', v !== 'app'); }
-function salir() { token = ''; localStorage.removeItem(TK); ir('entrar'); }
+// Una sola app: al salir (o si no hay sesión) vuelve al login común de index.html
+function salir() { token = ''; localStorage.removeItem(TK); localStorage.removeItem(TK + '_rol'); location.replace('index.html?panel'); }
 $('#f-entrar').addEventListener('submit', function (e) {
   e.preventDefault(); var f = e.target;
   Aura.llamar('entrarPanel', { correo: f.correo.value, clave: f.clave.value }).then(function (r) {
@@ -1138,7 +1140,7 @@ function editarPlan(id) {
 }
 
 if (Aura.demo) $('#demo').classList.remove('oculto');
-if (token) empezar(); else ir('entrar');
+if (token) empezar(); else location.replace('index.html?panel');
 </script>
 </body>
 </html>

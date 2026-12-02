@@ -198,14 +198,15 @@
 
 <!-- ENTRAR -->
 <section id="v-entrar" class="entrar oculto">
-  <img class="logo-hero" src="logo.jpg?v=35" alt="Aura Studio Pilates by Constanza Hidalgo">
+  <img class="logo-hero" src="logo.jpg?v=36" alt="Aura Studio Pilates by Constanza Hidalgo">
   <form id="f-entrar" autocomplete="on">
-    <label class="campo"><span>RUT o correo</span><input class="entrada" name="usuario" autocomplete="username" required placeholder="12.345.678-9"></label>
-    <label class="campo"><span>PIN de 4 números</span><input class="entrada pin" name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="current-password" required placeholder="••••"></label>
-    <button class="btn bloque" type="submit">Entrar</button>
+    <label class="campo"><span id="lb-usuario">RUT o correo</span><input class="entrada" name="usuario" autocomplete="username" autocapitalize="none" autocorrect="off" required placeholder="12.345.678-9"></label>
+    <label class="campo"><span id="lb-pin">PIN de 4 números</span><input class="entrada pin" name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="current-password" required placeholder="••••"></label>
+    <button class="btn bloque" type="submit" id="b-entrar">Entrar</button>
   </form>
-  <p style="text-align:center;margin-top:1.4rem">¿Primera vez? <button class="link" onclick="ir('registro')">Crear mi cuenta</button></p>
-  <p style="text-align:center;margin-top:.2rem"><button class="link" style="font-weight:600;color:var(--suave)" onclick="olvidePin()">Olvidé mi PIN</button></p>
+  <p class="solo-alumna" style="text-align:center;margin-top:1.4rem">¿Primera vez? <button class="link" onclick="ir('registro')">Crear mi cuenta</button></p>
+  <p class="solo-alumna" style="text-align:center;margin-top:.2rem"><button class="link" style="font-weight:600;color:var(--suave)" onclick="olvidePin()">Olvidé mi PIN</button></p>
+  <p style="text-align:center;margin-top:1.2rem"><button class="link" id="b-modo" style="font-size:.8rem;font-weight:500;color:var(--suave);text-decoration:underline" onclick="modoPanel(!MODO_PANEL, true)">Acceso al panel del estudio ›</button></p>
 </section>
 
 <!-- REGISTRO -->
@@ -302,8 +303,45 @@ function olvidePin() {
   else toast('Pídele a Constanza que te asigne un PIN nuevo.');
 }
 
+/* ----- Una sola app: el mismo login sirve para alumnas y para el panel del estudio ----- */
+var TK_PANEL = 'aura_tk_panel', MODO_PANEL = false, MODO_FIJO = false;
+function pareceUsuarioPanel(v) {          // "aura", "constanza"... (no es RUT ni correo)
+  v = String(v || '').trim();
+  return v.length >= 3 && v.indexOf('@') < 0 && /[a-jl-zñ]/i.test(v) && v.replace(/[^0-9]/g, '').length < 7;
+}
+function modoPanel(si, fijo) {
+  if (fijo !== undefined) MODO_FIJO = !!fijo && si;
+  MODO_PANEL = !!si;
+  var pin = $('#f-entrar').pin;
+  $('#lb-usuario').textContent = si ? 'Usuario o correo' : 'RUT o correo';
+  $('#lb-pin').textContent = si ? 'Clave del panel' : 'PIN de 4 números';
+  $('#b-entrar').textContent = si ? 'Entrar al panel' : 'Entrar';
+  document.querySelectorAll('#v-entrar .solo-alumna').forEach(function (x) { x.classList.toggle('oculto', !!si); });
+  $('#b-modo').textContent = si ? '‹ Volver a entrar como alumna' : 'Acceso al panel del estudio ›';
+  pin.classList.toggle('pin', !si);
+  if (si) { pin.removeAttribute('maxlength'); pin.removeAttribute('pattern'); pin.setAttribute('inputmode', 'text'); pin.placeholder = ''; }
+  else { pin.setAttribute('maxlength', '4'); pin.setAttribute('pattern', '\\d{4}'); pin.setAttribute('inputmode', 'numeric'); pin.placeholder = '••••'; }
+  $('#f-entrar').usuario.placeholder = si ? 'aura' : '12.345.678-9';
+}
+function revisarModo(el, escribiendo) {
+  if (MODO_FIJO) return;
+  var p = pareceUsuarioPanel(el.value);
+  if (p === MODO_PANEL) return;
+  if (p && escribiendo && document.activeElement === el) return;   // mientras escribe no cambia (evita parpadeo con correos)
+  modoPanel(p);
+}
+$('#f-entrar').usuario.addEventListener('input', function () { revisarModo(this, true); });   // también cubre el autocompletado
+$('#f-entrar').usuario.addEventListener('blur', function () { revisarModo(this, false); });
+function abrirPanel() { location.href = 'panel.html'; }
+
 $('#f-entrar').addEventListener('submit', function (e) {
   e.preventDefault(); var f = e.target, b = f.querySelector('button'); b.disabled = true;
+  if (MODO_PANEL) {
+    Aura.llamar('entrarPanel', { correo: f.usuario.value, clave: f.pin.value }).then(function (r) {
+      localStorage.setItem(TK_PANEL, r.token); localStorage.setItem(TK_PANEL + '_rol', r.rol); f.pin.value = ''; abrirPanel();
+    }).catch(function (e) { toast(e.mensaje); }).then(function () { b.disabled = false; });
+    return;
+  }
   Aura.llamar('entrar', { usuario: f.usuario.value, pin: f.pin.value }).then(function (r) {
     token = r.token; localStorage.setItem(TK, token); f.pin.value = ''; empezar();
   }).catch(function (e) { toast(e.mensaje); }).then(function () { b.disabled = false; });
@@ -713,6 +751,7 @@ function vPerfil() {
     '<button class="btn claro bloque" style="margin-top:1rem" onclick="verPoliticas()">Políticas de Aura</button>' +
     (pub.whatsapp ? '<a class="btn ws bloque" style="margin-top:.7rem" target="_blank" href="' + ws('Hola Constanza, ') + '">Escribir a Aura por WhatsApp</a>' : '') +
     (pub.soporte ? '<a class="btn borde bloque" style="margin-top:.7rem" target="_blank" href="https://wa.me/' + pub.soporte + '?text=' + encodeURIComponent('Hola, tengo un problema con la app de Aura: ') + '">¿Problemas con la app? Soporte</a>' : '') +
+    (localStorage.getItem(TK_PANEL) ? '<button class="btn bloque" style="margin-top:.7rem" onclick="abrirPanel()">Ir al panel del estudio</button>' : '') +
     '<button class="btn borde bloque" style="margin-top:.7rem" onclick="salir()">Cerrar sesión</button>' +
     '<p style="text-align:center;font-size:.75rem;color:var(--suave);margin-top:1.5rem">Aura Studio Pilates · Illapel</p>';
   Aura.pintarFotos($('#contenido'), token);
@@ -780,6 +819,9 @@ function cambiarPin() {
 }
 
 /* ---------- Arranque ---------- */
+// Si en este celular entró la dueña o una profesora (y no una alumna), la app abre directo el panel
+if (!token && localStorage.getItem(TK_PANEL) && !/[?&]alumna/.test(location.search)) location.replace('panel.html');
+if (/[?&]panel/.test(location.search)) modoPanel(true, true);
 function refrescarPub() { return Aura.llamar('publico').then(function (r) { pub = r; }); }
 if (Aura.demo) $('#demo').classList.remove('oculto');
 refrescarPub().then(function () {
